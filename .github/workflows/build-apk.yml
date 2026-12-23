@@ -1,0 +1,71 @@
+name: Build APK (Tanpa Komputer)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Siapkan debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Pastikan gradlew bisa dijalankan
+        run: chmod +x ./gradlew
+
+      - name: Build APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Siapkan file APK siap pasang
+        run: cp app/build/outputs/apk/debug/app-debug.apk WindahClipTracker.apk
+
+      - name: Publish ke Releases (langsung unduh .apk di HP)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Windah Clip Tracker (APK Terbaru)
+          body: |
+            Unduh file **WindahClipTracker.apk** di bawah lalu buka di HP Android untuk memasang aplikasi.
+            Jika muncul peringatan Play Protect, pilih **Detail selengkapnya -> Tetap instal**.
+          files: WindahClipTracker.apk
+          prerelease: false
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindahClipTracker-APK
+          path: WindahClipTracker.apk
